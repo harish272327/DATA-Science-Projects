@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Facial Emotion Detection</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="left">
+
+        <h1>😊 Facial Emotion Detection</h1>
+
+        <p>
+            Upload a facial image to detect the person's emotion using
+            Deep Learning.
+        </p>
+
+        <div class="tabs">
+            <button type="button" class="tab-btn active" data-tab="upload">📁 Upload Photo</button>
+            <button type="button" class="tab-btn" data-tab="webcam">📷 Use Webcam</button>
+            <button type="button" class="tab-btn" data-tab="video">🎥 Upload Video</button>
+        </div>
+
+        <form id="predict-form" action="/predict" method="POST" enctype="multipart/form-data">
+
+            <div class="tab-panel" id="upload-panel">
+
+                <label class="upload-box">
+
+                    <input type="file" name="image" id="file-input" accept="image/*">
+
+                    <span id="file-label">Select Face Image</span>
+
+                </label>
+
+            </div>
+
+            <div class="tab-panel hidden" id="webcam-panel">
+
+                <div class="webcam-box">
+                    <video id="webcam-video" autoplay playsinline></video>
+                    <canvas id="webcam-canvas" class="hidden"></canvas>
+                    <img id="webcam-snapshot" class="hidden">
+                </div>
+
+                <div class="webcam-controls">
+                    <button type="button" id="start-cam-btn">Start Camera</button>
+                    <button type="button" id="capture-btn" class="hidden">Capture Photo</button>
+                    <button type="button" id="retake-btn" class="hidden">Retake</button>
+                </div>
+
+                <p id="webcam-status" class="webcam-status"></p>
+
+            </div>
+
+            <div class="tab-panel hidden" id="video-panel">
+
+                <label class="upload-box">
+
+                    <input type="file" name="video" id="video-file-input" accept="video/*">
+
+                    <span id="video-file-label">Select a Short Video Clip</span>
+
+                </label>
+
+                <p class="video-hint">
+                    Analyzes emotion frame-by-frame and converts speech to text.
+                    MP4/MOV/AVI/MKV/WEBM, up to 60&nbsp;MB. Keep clips short
+                    (under ~30s) for fast results.
+                </p>
+
+            </div>
+
+            <button type="submit" id="detect-btn" disabled>
+                Detect Emotion
+            </button>
+
+        </form>
+
+    </div>
+
+    <div class="right">
+
+        {% if error %}
+
+        <div class="error-box">{{ error }}</div>
+
+        {% endif %}
+
+        {% if image_path %}
+
+        <img src="{{ image_path }}" class="preview">
+
+        {% endif %}
+
+        {% if prediction %}
+
+        <div class="result">
+
+            <h2>{{ prediction }}</h2>
+
+            <h3>{{ confidence }}%</h3>
+
+        </div>
+
+        {% endif %}
+
+        {% if all_scores %}
+
+        <div class="scores">
+
+            {% for item in all_scores %}
+
+            <div class="score-row">
+                <span class="score-label">{{ item.label }}</span>
+                <div class="score-bar-track">
+                    <div class="score-bar-fill" style="width: {{ item.score }}%;"></div>
+                </div>
+                <span class="score-value">{{ item.score }}%</span>
+            </div>
+
+            {% endfor %}
+
+        </div>
+
+        {% endif %}
+
+        {% if video_path %}
+
+        <video src="{{ video_path }}" class="preview video-preview" controls></video>
+
+        {% endif %}
+
+        {% if video_results %}
+
+        <div class="result">
+
+            <h2>{{ video_results.dominant_emotion }}</h2>
+            <h3>Dominant emotion across {{ video_results.frames_analyzed }} sampled frames</h3>
+
+        </div>
+
+        <div class="scores">
+
+            {% for item in video_results.distribution %}
+
+            <div class="score-row">
+                <span class="score-label">{{ item.label }}</span>
+                <div class="score-bar-track">
+                    <div class="score-bar-fill" style="width: {{ item.score }}%;"></div>
+                </div>
+                <span class="score-value">{{ item.score }}%</span>
+            </div>
+
+            {% endfor %}
+
+        </div>
+
+        <div class="timeline">
+            <h4>Emotion Timeline</h4>
+            {% for point in video_results.timeline %}
+            <div class="timeline-row">
+                <span class="timeline-time">{{ point.time }}s</span>
+                <span class="timeline-emotion">{{ point.emotion }}</span>
+                <span class="timeline-conf">{{ point.confidence }}%</span>
+            </div>
+            {% endfor %}
+        </div>
+
+        {% endif %}
+
+        {% if transcript or transcript_error %}
+
+        <div class="transcript-box">
+            <h4>🗣️ Speech-to-Text Transcript</h4>
+            {% if transcript %}
+            <p class="transcript-text">{{ transcript }}</p>
+            {% else %}
+            <p class="transcript-error">{{ transcript_error }}</p>
+            {% endif %}
+        </div>
+
+        {% endif %}
+
+        {% if report_path %}
+
+        <a href="{{ report_path }}" class="report-link" download>📄 Download Full PDF Report</a>
+
+        {% endif %}
+
+        {% if not image_path and not video_path and not error %}
+
+        <div class="placeholder">
+            <p>Your uploaded photo/video, detected emotion, and transcript will appear here.</p>
+        </div>
+
+        {% endif %}
+
+    </div>
+
+</div>
+
+<footer>
+
+Developed using Flask • TensorFlow • Deep Learning
+
+</footer>
+
+<script>
+(function () {
+    const tabBtns = document.querySelectorAll(".tab-btn");
+    const uploadPanel = document.getElementById("upload-panel");
+    const webcamPanel = document.getElementById("webcam-panel");
+    const videoPanel = document.getElementById("video-panel");
+
+    const predictForm = document.getElementById("predict-form");
+
+    const fileInput = document.getElementById("file-input");
+    const fileLabel = document.getElementById("file-label");
+    const detectBtn = document.getElementById("detect-btn");
+
+    const video = document.getElementById("webcam-video");
+    const canvas = document.getElementById("webcam-canvas");
+    const snapshot = document.getElementById("webcam-snapshot");
+    const startCamBtn = document.getElementById("start-cam-btn");
+    const captureBtn = document.getElementById("capture-btn");
+    const retakeBtn = document.getElementById("retake-btn");
+    const webcamStatus = document.getElementById("webcam-status");
+
+    const videoFileInput = document.getElementById("video-file-input");
+    const videoFileLabel = document.getElementById("video-file-label");
+
+    let stream = null;
+    let activeTab = "upload";
+
+    function setActiveTab(tab) {
+        activeTab = tab;
+        tabBtns.forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+        uploadPanel.classList.toggle("hidden", tab !== "upload");
+        webcamPanel.classList.toggle("hidden", tab !== "webcam");
+        videoPanel.classList.toggle("hidden", tab !== "video");
+
+        if (tab === "upload") {
+            stopCamera();
+            predictForm.action = "/predict";
+            detectBtn.textContent = "Detect Emotion";
+            detectBtn.disabled = !fileInput.files.length;
+        } else if (tab === "webcam") {
+            predictForm.action = "/predict";
+            detectBtn.textContent = "Detect Emotion";
+            detectBtn.disabled = snapshot.classList.contains("hidden");
+        } else if (tab === "video") {
+            stopCamera();
+            predictForm.action = "/predict_video";
+            detectBtn.textContent = "Analyze Video";
+            detectBtn.disabled = !videoFileInput.files.length;
+        }
+    }
+
+    tabBtns.forEach(btn => {
+        btn.addEventListener("click", () => setActiveTab(btn.dataset.tab));
+    });
+
+    fileInput.addEventListener("change", () => {
+        fileLabel.textContent = fileInput.files.length ? fileInput.files[0].name : "Select Face Image";
+        detectBtn.disabled = !fileInput.files.length;
+    });
+
+    videoFileInput.addEventListener("change", () => {
+        videoFileLabel.textContent = videoFileInput.files.length ? videoFileInput.files[0].name : "Select a Short Video Clip";
+        detectBtn.disabled = !videoFileInput.files.length;
+    });
+
+    predictForm.addEventListener("submit", () => {
+        if (activeTab === "video") {
+            detectBtn.disabled = true;
+            detectBtn.textContent = "Analyzing… this can take up to a minute";
+        }
+    });
+
+    async function startCamera() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            const isSecure = window.isSecureContext;
+            const host = window.location.hostname;
+            let hint = "Your browser blocked camera access on this page.";
+            if (!isSecure && host !== "localhost" && host !== "127.0.0.1") {
+                hint = "Camera access needs the page loaded from http://localhost:5000 or http://127.0.0.1:5000 (not " + window.location.href + "). Network IPs and file:// won't work.";
+            } else if (window.top !== window.self) {
+                hint = "Camera access is blocked inside this embedded preview. Open the page in a full browser tab instead.";
+            }
+            webcamStatus.textContent = hint;
+            return;
+        }
+        try {
+            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+            video.srcObject = stream;
+            video.classList.remove("hidden");
+            startCamBtn.classList.add("hidden");
+            captureBtn.classList.remove("hidden");
+            webcamStatus.textContent = "";
+        } catch (err) {
+            webcamStatus.textContent = "Could not access camera: " + err.message;
+        }
+    }
+
+    function stopCamera() {
+        if (stream) {
+            stream.getTracks().forEach(track => track.stop());
+            stream = null;
+        }
+    }
+
+    function capturePhoto() {
+        const w = video.videoWidth || 480;
+        const h = video.videoHeight || 360;
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext("2d").drawImage(video, 0, 0, w, h);
+
+        canvas.toBlob(blob => {
+            const file = new File([blob], "webcam-capture.jpg", { type: "image/jpeg" });
+            const dataTransfer = new DataTransfer();
+            dataTransfer.items.add(file);
+            fileInput.files = dataTransfer.files;
+
+            snapshot.src = canvas.toDataURL("image/jpeg");
+            snapshot.classList.remove("hidden");
+            video.classList.add("hidden");
+            captureBtn.classList.add("hidden");
+            retakeBtn.classList.remove("hidden");
+
+            stopCamera();
+            detectBtn.disabled = false;
+        }, "image/jpeg", 0.92);
+    }
+
+    function retake() {
+        snapshot.classList.add("hidden");
+        retakeBtn.classList.add("hidden");
+        detectBtn.disabled = true;
+        fileInput.value = "";
+        startCamera().then(() => {
+            captureBtn.classList.remove("hidden");
+        });
+    }
+
+    startCamBtn.addEventListener("click", startCamera);
+    captureBtn.addEventListener("click", capturePhoto);
+    retakeBtn.addEventListener("click", retake);
+})();
+</script>
+
+</body>
+</html>
