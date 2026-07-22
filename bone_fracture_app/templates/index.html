@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bone Fracture Detection Assistant</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header>
+    <h1>🩻 Bone Fracture Detection Assistant</h1>
+    <p class="subtitle">AI-assisted X-ray screening &amp; patient guidance (demo only, not a medical diagnosis)</p>
+  </header>
+
+  <main>
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="upload">Upload Image</button>
+      <button class="tab-btn" data-tab="webcam">Use Webcam</button>
+    </div>
+
+    <!-- Upload Panel -->
+    <section id="upload-panel" class="panel active">
+      <div class="dropzone" id="dropzone">
+        <p>Drag &amp; drop an X-ray image here, or click to browse</p>
+        <input type="file" id="fileInput" accept="image/*" hidden>
+      </div>
+      <img id="uploadPreview" class="preview" hidden>
+      <button id="analyzeUploadBtn" class="primary-btn" disabled>Analyze Image</button>
+    </section>
+
+    <!-- Webcam Panel -->
+    <section id="webcam-panel" class="panel">
+      <video id="webcamVideo" autoplay playsinline></video>
+      <canvas id="webcamCanvas" hidden></canvas>
+      <div class="webcam-controls">
+        <button id="startWebcamBtn" class="primary-btn">Start Camera</button>
+        <button id="captureBtn" class="primary-btn" disabled>Capture &amp; Analyze</button>
+        <button id="stopWebcamBtn" class="secondary-btn" disabled>Stop Camera</button>
+      </div>
+    </section>
+
+    <!-- Results -->
+    <section id="results" class="results" hidden>
+      <h2>Analysis Result</h2>
+      <div class="results-grid">
+        <div class="result-image-wrap">
+          <img id="resultImage" alt="Annotated result">
+        </div>
+        <div class="result-details">
+          <div id="detectionsList"></div>
+          <div id="suggestionsList"></div>
+          <p class="disclaimer" id="disclaimerText"></p>
+        </div>
+      </div>
+    </section>
+
+    <div id="loading" class="loading" hidden>
+      <div class="spinner"></div>
+      <p>Analyzing image...</p>
+    </div>
+
+    <div id="errorBox" class="error-box" hidden></div>
+  </main>
+
+  <footer>
+    <p>Powered by a locally-trained YOLOv8 model. For education/demo use only &mdash; always consult a doctor.</p>
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
