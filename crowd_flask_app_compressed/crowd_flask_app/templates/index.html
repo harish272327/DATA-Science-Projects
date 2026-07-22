@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="panel">
+  <div class="eyebrow">System Ready · Awaiting Input</div>
+  <h1>Smart Crowd Density Monitor</h1>
+  <p class="subtitle">HOG-based people detection, density heatmap, social distancing check, trend forecast, and PDF reporting — all pretrained, no training required.</p>
+
+  <div class="tabs">
+    <div class="tab-btn active" onclick="switchTab('upload')">Upload Image</div>
+    <div class="tab-btn" onclick="switchTab('webcam')">Webcam Snapshot</div>
+  </div>
+
+  <form id="analyzeForm" action="{{ url_for('analyze') }}" method="post" enctype="multipart/form-data">
+    <div style="margin-bottom:16px;">
+      <label for="capacity">Venue capacity (people at 100% full)</label>
+      <input type="number" id="capacity" name="capacity" min="1" step="1" value="100" required>
+      <div class="subtitle" style="margin-top:4px;">Crowd density will be reported as a % of this number, not a raw headcount.</div>
+    </div>
+
+    <div id="uploadTab" class="tab-content active">
+      <label for="image_file">Choose an image</label>
+      <input type="file" id="image_file" name="image_file" accept="image/*">
+    </div>
+
+    <div id="webcamTab" class="tab-content">
+      <label>Capture from webcam</label>
+      <div class="frame bracket">
+        <video id="video" autoplay playsinline></video>
+        <canvas id="canvas" style="display:none;"></canvas>
+        <img id="snapshotPreview" class="result-img" style="display:none;">
+      </div>
+      <div style="margin-top:12px; display:flex; gap:10px;">
+        <button type="button" class="btn secondary" onclick="startCamera()">Start Camera</button>
+        <button type="button" class="btn secondary" onclick="capturePhoto()">Capture</button>
+      </div>
+      <input type="hidden" id="webcam_data" name="webcam_data">
+    </div>
+
+    <div class="checkbox-row">
+      <label><input type="checkbox" name="speak"> Voice alert (text-to-speech, requires internet)</label>
+      <label><input type="checkbox" name="save_pdf" checked> Generate PDF report</label>
+    </div>
+
+    <button type="submit">Analyze Crowd →</button>
+  </form>
+</div>
+
+<div class="footer-note">
+  <strong>Active detector:</strong> {{ detector_name }} (used for the heatmap and social-distancing overlay).
+  <strong>Density:</strong> estimated by a trained RandomForest regressor
+  ({% if model_loaded %}model loaded{% else %}no trained model found — falling back to the detector's box count{% endif %}),
+  then reported as a % of the venue capacity you enter, bucketed into Low (&le;{{ '40' }}%) / Medium (&le;{{ '75' }}%) / High.
+  Social distancing is measured in pixels, not real-world units, since there's no camera calibration.
+</div>
+
+<script>
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  if (tab === 'upload') {
+    document.querySelectorAll('.tab-btn')[0].classList.add('active');
+    document.getElementById('uploadTab').classList.add('active');
+  } else {
+    document.querySelectorAll('.tab-btn')[1].classList.add('active');
+    document.getElementById('webcamTab').classList.add('active');
+  }
+}
+
+let stream = null;
+async function startCamera() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: true });
+    const video = document.getElementById('video');
+    video.srcObject = stream;
+    video.style.display = 'block';
+    document.getElementById('snapshotPreview').style.display = 'none';
+  } catch (err) {
+    alert('Could not access webcam: ' + err.message);
+  }
+}
+
+function capturePhoto() {
+  const video = document.getElementById('video');
+  const canvas = document.getElementById('canvas');
+  if (!video.videoWidth) {
+    alert('Start the camera first.');
+    return;
+  }
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+  document.getElementById('webcam_data').value = dataUrl;
+
+  const preview = document.getElementById('snapshotPreview');
+  preview.src = dataUrl;
+  preview.style.display = 'block';
+  video.style.display = 'none';
+
+  if (stream) {
+    stream.getTracks().forEach(t => t.stop());
+  }
+}
+
+document.getElementById('analyzeForm').addEventListener('submit', function(e) {
+  const activeTab = document.getElementById('webcamTab').classList.contains('active');
+  if (activeTab && !document.getElementById('webcam_data').value) {
+    e.preventDefault();
+    alert('Please capture a webcam snapshot first.');
+  }
+});
+</script>
+{% endblock %}

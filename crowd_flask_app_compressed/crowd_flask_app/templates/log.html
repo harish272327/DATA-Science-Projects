@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="panel">
+  <div class="eyebrow">Archive</div>
+  <h1>Reading Log</h1>
+  <p class="subtitle">Every analysis is logged here (backed by crowd_log.csv).</p>
+
+  {% if rows %}
+  <div class="frame" style="padding:0; overflow:hidden;">
+    <table>
+      <thead>
+        <tr><th>Timestamp</th><th>Capacity Used</th><th>Capacity</th><th>Level</th><th>Violations</th></tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td>{{ r.timestamp }}</td>
+          <td>{{ r.percentage }}%</td>
+          <td>{{ r.capacity }}</td>
+          <td class="level-{{ r.level.replace(' ', '') }}">{{ r.level }}</td>
+          <td>{{ r.violations }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <form action="{{ url_for('clear_log') }}" method="post" style="margin-top:22px;">
+    <button type="submit" class="btn secondary">Clear Log</button>
+  </form>
+  {% else %}
+  <p class="subtitle">No readings logged yet. Analyze an image to get started.</p>
+  {% endif %}
+
+  <div style="margin-top:22px;">
+    <a class="btn secondary" href="{{ url_for('index') }}">Back to Analyze</a>
+  </div>
+</div>
+{% endblock %}

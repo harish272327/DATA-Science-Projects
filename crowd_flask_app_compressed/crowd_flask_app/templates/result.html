@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="panel">
+  <div class="eyebrow">Analysis Complete</div>
+  <h1>Scan Result</h1>
+  <p class="subtitle">~{{ result.percentage }}% of venue capacity ({{ result.capacity }}) estimated in the frame (trained model) — visual detector: {{ result.detector }}.</p>
+
+  <div class="stat-row">
+    <div class="stat">
+      <div class="label">Capacity Used</div>
+      <div class="value">{{ result.percentage }}%</div>
+    </div>
+    <div class="stat">
+      <div class="label">Density Level</div>
+      <div class="value level-{{ result.level.replace(' ', '') }}">{{ result.level }}</div>
+    </div>
+    <div class="stat">
+      <div class="label">Distancing Violations</div>
+      <div class="value">{{ result.violations }}</div>
+    </div>
+  </div>
+  <p class="subtitle" style="margin-top:-8px;">Venue capacity used for this reading: {{ result.capacity }}
+    {% if not result.model_used %}— <strong>no trained model found, estimate may be less accurate.</strong>{% endif %}</p>
+
+  <div class="suggestion-box">{{ result.suggestion }}</div>
+
+  <div class="grid-2" style="margin-top:28px;">
+    <div>
+      <h2>Detections</h2>
+      <div class="frame bracket">
+        <img class="result-img" src="{{ url_for('static', filename='results/' + result.detections_img) }}">
+      </div>
+    </div>
+    <div>
+      <h2>Density Heatmap</h2>
+      <div class="frame bracket">
+        <img class="result-img" src="{{ url_for('static', filename='results/' + result.heatmap_img) }}">
+      </div>
+    </div>
+  </div>
+
+  {% if result.audio_file %}
+  <div style="margin-top:26px;">
+    <h2>Voice Alert</h2>
+    <audio controls autoplay style="width:100%;" src="{{ url_for('static', filename='results/' + result.audio_file) }}"></audio>
+  </div>
+  {% endif %}
+
+  <div style="margin-top:28px; display:flex; gap:12px; flex-wrap:wrap;">
+    {% if result.pdf_file %}
+      <a class="btn" href="{{ url_for('download_report', filename=result.pdf_file) }}">Download PDF Report</a>
+    {% endif %}
+    <a class="btn secondary" href="{{ url_for('trend') }}">View Trend</a>
+    <a class="btn secondary" href="{{ url_for('index') }}">Analyze Another</a>
+  </div>
+</div>
+{% endblock %}

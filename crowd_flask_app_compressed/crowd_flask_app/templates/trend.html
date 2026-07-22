@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="panel">
+  <div class="eyebrow">Telemetry</div>
+  <h1>Capacity-Used Trend &amp; Forecast</h1>
+  <p class="subtitle">Based on every logged reading from the Analyze page.</p>
+
+  {% if img_b64 %}
+    <div class="frame bracket">
+      <img class="result-img" src="data:image/png;base64,{{ img_b64 }}">
+    </div>
+    <div class="suggestion-box" style="margin-top:20px;">{{ message }}</div>
+  {% else %}
+    <div class="flash" style="border-color:var(--border); color: var(--text-dim); background: rgba(255,255,255,0.02);">
+      {{ message }}
+    </div>
+  {% endif %}
+
+  <div style="margin-top:26px;">
+    <a class="btn secondary" href="{{ url_for('index') }}">Back to Analyze</a>
+  </div>
+</div>
+{% endblock %}
